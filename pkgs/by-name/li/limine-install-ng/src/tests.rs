@@ -52,6 +52,7 @@ fn installs_and_reinstalls() {
         [
             "efi/boot/BOOTX64.EFI",
             "efi/memtest/memtest.efi",
+            "limine/dtbs/ddd-devicetree-dummy.dtb",
             "limine/kernels/aaa-initrd-initrd",
             "limine/kernels/aaa-linux-bzImage",
             "limine/kernels/bbb-linux-bzImage",
@@ -96,6 +97,11 @@ fn installs_and_reinstalls() {
         conf.contains(&format!("kernels/bbb-linux-bzImage#{kernel}\n")),
         "{conf}"
     );
+    let dtb = blake2b(&b"dtb"[..]).unwrap();
+    assert!(
+        conf.contains(&format!("dtbs/ddd-devicetree-dummy.dtb#{dtb}\n")),
+        "{conf}"
+    );
     let secrets = blake2b(&b"secret\n"[..]).unwrap();
     assert!(
         conf.contains(&format!("kernels/sys2-secrets#{secrets}\n")),
@@ -122,6 +128,7 @@ fn populate(base: &Path) {
     write(&path("store/aaa-linux/bzImage"), "kernel a");
     write(&path("store/aaa-initrd/initrd"), "initrd a");
     write(&path("store/bbb-linux/bzImage"), "kernel b");
+    write(&path("store/ddd-devicetree/dummy.dtb"), "dtb");
     write(&path("store/www-wallpaper/wall.png"), "wallpaper");
     write(
         &path("store/lim-limine/share/limine/BOOTX64.EFI"),
@@ -158,6 +165,9 @@ fn populate(base: &Path) {
     spec["kernelParams"] = json!(["quiet"]);
     spec["initrdSecrets"] = json!(secrets_script);
     sys2["org.nixos.extra-initrd.v1"] = json!({ "paths": ["extra/initrd"] });
+    sys2["org.nixos.limine"] = json!({
+        "devicetree": store_path("ddd-devicetree/dummy.dtb"),
+    });
     sys2["org.xenproject.bootspec.v2"] = json!({
         "efiPath": store_path("xxx-xen/xen.efi"),
         "multibootPath": store_path("xxx-xen/xen.gz"),
@@ -219,6 +229,7 @@ kernel_path: boot():/limine/kernels/bbb-linux-bzImage
 cmdline: init={store}/sys2/init quiet
 module_path: boot():/limine/kernels/aaa-initrd-initrd
 module_path: boot():/extra/initrd
+dtb_path: boot():/limine/dtbs/ddd-devicetree-dummy.dtb
 module_path: boot():/limine/kernels/sys2-secrets"
     );
     format!(

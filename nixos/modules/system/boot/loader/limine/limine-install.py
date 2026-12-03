@@ -40,6 +40,7 @@ class BootSpec:
     xen: XenBootSpec | None
     initrd: str | None = None
     initrdSecrets: str | None = None
+    devicetree: str | None = None
 
 
 install_config = json.load(open("@configPath@", "r"))
@@ -175,11 +176,15 @@ def bootjson_to_bootspec(bootjson: dict) -> BootSpec:
     extraInitrdExtension = bootjson.get("org.nixos.extra-initrd.v1", {})
     extraInitrdPaths = extraInitrdExtension.get("paths", [])
 
+    limineExtension = bootjson.get("org.nixos.limine", {})
+    devicetree = limineExtension.get("devicetree")
+
     return BootSpec(
         **bootjson["org.nixos.bootspec.v1"],
         specialisations=specialisations,
         xen=xen,
         extraInitrdPaths=extraInitrdPaths,
+        devicetree=devicetree,
     )
 
 
@@ -331,6 +336,9 @@ def config_entry_payload(bootspec: BootSpec, label: str) -> str:
 
     for p in bootspec.extraInitrdPaths:
         entry += f"module_path: boot():/{p}\n"
+
+    if bootspec.devicetree:
+        entry += "dtb_path: " + get_copied_path_uri(bootspec.devicetree, "dtbs") + "\n"
 
     if bootspec.initrdSecrets:
         base_path = str(limine_install_dir) + "/kernels/"

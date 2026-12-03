@@ -153,6 +153,17 @@ in
       '';
     };
 
+    installDeviceTree = lib.mkOption {
+      default = with config.hardware.deviceTree; enable && name != null;
+      defaultText = lib.literalExpression "with config.hardware.deviceTree; enable && name != null";
+      type = lib.types.bool;
+      description = ''
+        Install the devicetree blob specified by {option}`hardware.deviceTree.name`
+        to the boot partition and instruct Limine to pass this DTB to Linux
+        boot entries via {file}`dtb_path`.
+      '';
+    };
+
     resolution = lib.mkOption {
       default = null;
       type = lib.types.nullOr lib.types.str;
@@ -539,9 +550,19 @@ in
           assertion = cfg.biosSupport -> pkgs.stdenv.hostPlatform.isx86;
           message = "Limine BIOS support is only available on x86 platforms";
         }
+        {
+          assertion =
+            cfg.installDeviceTree
+            -> config.hardware.deviceTree.enable
+            -> config.hardware.deviceTree.name != null;
+          message = "Cannot install a devicetree without 'hardware.deviceTree.enable' enabled and 'hardware.deviceTree.name' set";
+        }
       ];
 
       boot.loader.grub.enable = lib.mkDefault false;
+
+      boot.bootspec.extensions."org.nixos.limine".devicetree =
+        lib.mkIf cfg.installDeviceTree "${config.hardware.deviceTree.package}/${config.hardware.deviceTree.name}";
 
       boot.loader.supportsInitrdSecrets = true;
 

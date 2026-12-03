@@ -1,7 +1,7 @@
 //! The subset of the NixOS bootspec (`boot.json`) the installer uses.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -17,6 +17,9 @@ pub struct BootJson {
     pub xen: Option<Xen>,
     #[serde(rename = "org.nixos.extra-initrd.v1")]
     pub extra_initrd: Option<ExtraInitrd>,
+    /// Limine-specific bootspec extension, carrying the DTB to pass to Linux entries.
+    #[serde(rename = "org.nixos.limine")]
+    pub limine: Option<Limine>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,6 +49,12 @@ pub struct ExtraInitrd {
     pub paths: Vec<String>,
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Limine {
+    pub devicetree: Option<PathBuf>,
+}
+
 impl BootJson {
     pub fn load(system: &Path) -> Result<Self> {
         let path = system.join("boot.json");
@@ -55,6 +64,11 @@ impl BootJson {
 
     pub fn extra_initrd_paths(&self) -> &[String] {
         self.extra_initrd.as_ref().map_or(&[], |e| &e.paths)
+    }
+
+    /// The DTB configured for this generation, if any.
+    pub fn devicetree(&self) -> Option<&Path> {
+        self.limine.as_ref()?.devicetree.as_deref()
     }
 }
 
